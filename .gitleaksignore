@@ -1,0 +1,4 @@
+# False positives in starting_kit/reports.csv: public PDF URLs containing
+# "ACCESSIBLE"/"accessibile" followed by the file's SHA-256 checksum column.
+f9fc8d5b191db38acab7cf5a15f80ce17611e9a8c58770b7f7ded0078ed9ebf2:starting_kit/reports.csv:generic-api-key:232
+f9fc8d5b191db38acab7cf5a15f80ce17611e9a8c58770b7f7ded0078ed9ebf2:starting_kit/reports.csv:generic-api-key:357

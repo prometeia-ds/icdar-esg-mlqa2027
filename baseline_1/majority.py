@@ -10,13 +10,13 @@ It reads no report: it is the floor that a system must beat.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from collections.abc import Sequence
 import csv
 import io
-from pathlib import Path
 import sys
 import zipfile
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
 
 
 def _column(path: Path, name: str) -> list[str]:

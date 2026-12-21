@@ -12,11 +12,11 @@ The exit code is 1 when a report is missing or differs.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import csv
 import hashlib
-from pathlib import Path
 import sys
+from collections import Counter
+from pathlib import Path
 
 
 def sha256_of(path: Path) -> str:

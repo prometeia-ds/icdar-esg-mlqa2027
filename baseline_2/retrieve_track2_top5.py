@@ -1,12 +1,19 @@
 import argparse
-from collections import defaultdict
 import itertools
 import json
-from pathlib import Path
 import sys
+from collections import defaultdict
+from pathlib import Path
 
-from build_track2_page_bank import DIMENSIONS, MODEL, MODEL_DIR, ROOT, atomic_write, load_model
-from track2_codabench import DEVICES, checkpoint_fingerprint, pdf_fingerprint, read_questions_csv, resolve_model
+from build_track2_page_bank import (
+    atomic_write,
+    DIMENSIONS,
+    load_model,
+    MODEL,
+    MODEL_DIR,
+    ROOT,
+)
+from track2_codabench import checkpoint_fingerprint, DEVICES, pdf_fingerprint, read_questions_csv, resolve_model
 
 
 def load_bank_index(bank_dir, model_ref, is_local_model):
@@ -74,11 +81,13 @@ def rank_documents(grouped, args):
         pdf_name = records[0]["pdf_name"]
         pdf_size, pdf_sha256 = pdf_fingerprint(args.pdf_dir / pdf_name)
         with np.load(args.bank_dir / f"{doc_id}.npz", allow_pickle=False) as page_bank:
-            page_numbers = page_bank["page_numbers"]
-            pages = page_bank["embeddings"]
+            page_numbers = np.asarray(page_bank["page_numbers"])
+            pages = np.asarray(page_bank["embeddings"])
             if (
-                str(page_bank["document_id"].item()) != doc_id or str(page_bank["doc_name"].item()) != pdf_name
-                or int(page_bank["pdf_size"].item()) != pdf_size or str(page_bank["pdf_sha256"].item()) != pdf_sha256
+                str(np.asarray(page_bank["document_id"]).item()) != doc_id
+                or str(np.asarray(page_bank["doc_name"]).item()) != pdf_name
+                or int(np.asarray(page_bank["pdf_size"]).item()) != pdf_size
+                or str(np.asarray(page_bank["pdf_sha256"]).item()) != pdf_sha256
                 or not len(page_numbers) or pages.shape != (len(page_numbers), DIMENSIONS)
                 or not np.isfinite(pages).all()
             ):
@@ -96,7 +105,9 @@ def rank_documents(grouped, args):
 
 def main():
     parser = argparse.ArgumentParser(description="Estrae le top 5 pagine per domanda di Track 2.")
-    parser.add_argument("--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).")
+    parser.add_argument(
+        "--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).",
+    )
     parser.add_argument("--bank-dir", type=Path, default=ROOT / "track2_page_bank")
     parser.add_argument("--pdf-dir", type=Path, default=ROOT / "reports")
     parser.add_argument("--output", type=Path, default=ROOT / "track2_top5.jsonl")
