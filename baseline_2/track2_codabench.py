@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from contextlib import contextmanager
 import csv
-from decimal import Decimal, InvalidOperation
 import errno
 import hashlib
+import importlib
 import io
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
 import unicodedata
 import zipfile
+from collections import Counter
+from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DEVICES = ("auto", "cuda", "mps", "cpu")
@@ -25,7 +26,10 @@ ONE = Decimal(1)
 
 UNIT_WORDS = {
     "%": ("percent", "percentage", "per cent", "per cento", "por ciento"),
-    "t": ("t.", "tonne", "tonnes", "metric ton", "metric tons", "metrische ton", "tonnellate", "tonnellata", "toneladas"),
+    "t": (
+        "t.", "tonne", "tonnes", "metric ton", "metric tons",
+        "metrische ton", "tonnellate", "tonnellata", "toneladas",
+    ),
     "tCO2e": ("tco2e", "tco2eq", "teqco2", "tonne of co2e", "tonnes of co2e", "tonnes co2e",
               "ton co2e", "tonnes co2eq", "tonnes co2 equivalent", "tonnes of co2 equivalent"),
     "ktCO2e": ("ktco2e", "ktco2eq", "kteqco2"),
@@ -152,7 +156,9 @@ def write_once_or_verify(path: Path, data: bytes, error_message: str) -> None:
                 except FileExistsError:
                     pass
                 except OSError as error:
-                    if error.errno not in (errno.EPERM, errno.EACCES, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EXDEV, errno.EINVAL, None):
+                    if error.errno not in (
+                        errno.EPERM, errno.EACCES, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EXDEV, errno.EINVAL, None,
+                    ):
                         raise
                     os.replace(temporary, path)
             finally:
@@ -164,8 +170,7 @@ def write_once_or_verify(path: Path, data: bytes, error_message: str) -> None:
 @contextmanager
 def lock_file(stream):
     if os.name == "nt":
-        import msvcrt
-
+        msvcrt = importlib.import_module("msvcrt")
         stream.seek(0)
         msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
         try:
@@ -408,7 +413,9 @@ def main(argv: list[str] | None = None) -> int:
             questions = read_questions_csv(args.questions)
             order = [row["id"] for row in questions]
             units = {row["id"]: row.get("unit", "") for row in questions}
-        stats = write_submission_csv(records, args.out, expected_units=units, question_order=order, zip_path=args.zip_out)
+        stats = write_submission_csv(
+            records, args.out, expected_units=units, question_order=order, zip_path=args.zip_out,
+        )
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
     print(f"Wrote {args.out} ({stats['answered']}/{stats['total']} answered, {stats['empty']} empty).")

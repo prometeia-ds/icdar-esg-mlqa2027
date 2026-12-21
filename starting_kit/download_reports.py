@@ -13,18 +13,18 @@ Run verify_reports.py afterwards to compare the files with the SHA-256 hashes of
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import csv
 import os
-from pathlib import Path
 import random
 import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.error import HTTPError, URLError
 import urllib.parse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 USER_AGENT = (
@@ -46,6 +46,8 @@ def is_pdf(path: Path) -> bool:
 
 
 def _fetch_urllib(fetch_url: str, part: Path) -> None:
+    if urllib.parse.urlsplit(fetch_url).scheme.lower() not in ("http", "https"):
+        raise ValueError(f"unsupported protocol: {fetch_url}")
     request = Request(
         fetch_url,
         headers={
@@ -56,14 +58,15 @@ def _fetch_urllib(fetch_url: str, part: Path) -> None:
     last_error: Exception | None = None
     for _ in range(int(RETRIES) + 1):
         try:
-            with urlopen(request, timeout=int(MAX_TIME_SECONDS)) as response:
+            with urlopen(request, timeout=int(MAX_TIME_SECONDS)) as response:  # nosec B310
                 final_url = response.geturl()
                 if not final_url.lower().startswith(("http://", "https://")):
                     raise ValueError(f"unsupported redirect protocol: {final_url}")
                 with part.open("wb") as out:
-                    shutil.copyfileobj(response, out, length=1 << 20)
+                    for chunk in iter(lambda: response.read(1 << 20), b""):
+                        out.write(chunk)
             return
-        except (HTTPError, URLError, TimeoutError, OSError) as error:
+        except (HTTPError, URLError, OSError) as error:
             last_error = error
     raise ValueError(str(last_error))
 

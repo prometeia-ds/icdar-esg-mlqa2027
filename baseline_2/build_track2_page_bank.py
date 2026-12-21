@@ -1,13 +1,20 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
 import tempfile
+from functools import partial
+from pathlib import Path
 
 from track2_codabench import (
-    DEVICES, checkpoint_fingerprint, pdf_fingerprint, read_questions_csv,
-    read_reports_csv, resolve_device_and_dtype, resolve_model, write_once_or_verify,
+    checkpoint_fingerprint,
+    DEVICES,
+    pdf_fingerprint,
+    read_questions_csv,
+    read_reports_csv,
+    resolve_device_and_dtype,
+    resolve_model,
+    write_once_or_verify,
 )
 
 
@@ -131,8 +138,8 @@ def run(args, documents, questions, document_to_bank):
             with np.load(target, allow_pickle=False) as existing:
                 if (
                     "pdf_sha256" in existing
-                    and int(existing["pdf_size"].item()) == pdf_size
-                    and str(existing["pdf_sha256"].item()) == pdf_sha256
+                    and int(np.asarray(existing["pdf_size"]).item()) == pdf_size
+                    and str(np.asarray(existing["pdf_sha256"]).item()) == pdf_sha256
                 ):
                     print(f"Già indicizzato {doc_id} {filename}", flush=True)
                     continue
@@ -144,10 +151,14 @@ def run(args, documents, questions, document_to_bank):
                 raise ValueError("Il PDF è cambiato durante l'elaborazione")
             atomic_write(
                 target,
-                lambda stream: np.savez(
-                    stream, document_id=doc_id, doc_name=filename,
-                    pdf_size=np.int64(pdf_size), pdf_sha256=pdf_sha256,
-                    page_numbers=np.arange(1, len(vectors) + 1, dtype=np.int32), embeddings=vectors,
+                partial(
+                    np.savez,
+                    document_id=doc_id,
+                    doc_name=filename,
+                    pdf_size=np.int64(pdf_size),
+                    pdf_sha256=pdf_sha256,
+                    page_numbers=np.arange(1, len(vectors) + 1, dtype=np.int32),
+                    embeddings=vectors,
                 ),
             )
             print(f"Indicizzato {doc_id} {filename} {len(vectors)} pagine", flush=True)
@@ -159,7 +170,9 @@ def run(args, documents, questions, document_to_bank):
 
 def main():
     parser = argparse.ArgumentParser(description="Crea il bank delle immagini di pagina per Track 2.")
-    parser.add_argument("--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).")
+    parser.add_argument(
+        "--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).",
+    )
     parser.add_argument("--reports", type=Path, help="reports.csv opzionale per deduplicare PDF identici.")
     parser.add_argument("--pdf-dir", type=Path, default=ROOT / "reports")
     parser.add_argument("--model", "--model-dir", dest="model", help="Cartella modello locale o repo ID Hugging Face.")
@@ -171,7 +184,9 @@ def main():
     parser.add_argument("--image-side", type=int, default=1800)
     parser.add_argument("--vision-tokens", type=int, choices=(70, 140, 280, 560, 1120), default=1120)
     parser.add_argument("--device", choices=DEVICES, default="auto")
-    parser.add_argument("--inventory", action="store_true", help="Controlla i PDF disponibili senza caricare il modello.")
+    parser.add_argument(
+        "--inventory", action="store_true", help="Controlla i PDF disponibili senza caricare il modello.",
+    )
     args = parser.parse_args()
     if not 0 <= args.shard_index < args.shard_count or min(args.batch_size, args.image_side) <= 0:
         parser.error("Parametri dello shard, del batch o delle immagini non validi.")

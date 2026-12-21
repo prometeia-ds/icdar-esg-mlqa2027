@@ -1,33 +1,39 @@
 import argparse
-from collections import Counter
 import hashlib
 import json
-from pathlib import Path
 import sys
 import time
+from collections import Counter
+from pathlib import Path
 
-from build_track2_page_bank import MODEL_DIR as EMBEDDING_MODEL_DIR
-from build_track2_page_bank import ROOT, atomic_write, render_page
+from build_track2_page_bank import atomic_write, MODEL_DIR as EMBEDDING_MODEL_DIR, render_page, ROOT
 from track2_codabench import (
-    DEVICES, checkpoint_fingerprint, lock_file, parse_response, read_questions_csv,
-    resolve_device_and_dtype, resolve_model, write_once_or_verify, write_submission_csv,
+    checkpoint_fingerprint,
+    DEVICES,
+    lock_file,
+    parse_response,
+    read_questions_csv,
+    resolve_device_and_dtype,
+    resolve_model,
+    write_once_or_verify,
+    write_submission_csv,
 )
 
 MODEL = "google/gemma-4-12B-it"
 MODEL_DIR = EMBEDDING_MODEL_DIR.parent / "gemma-4-12B-it"
-PROMPT = """Answer the question using the supplied report pages.
-
-Extract exactly the KPI for the reporting year, entity, and scope specified in the question. Check the table headers, captions, and footnotes when they define the unit, scale, or reporting scope.
-
-Return the value in the unit requested by the question. Convert from the report's unit or scale when necessary. Express percentages as percentage values: for example, report 42% as value 42 and unit "%".
-
-Return only a JSON object with two keys: "value" and "unit".
-Use a JSON number for "value", with a decimal point and no thousands separators. Use a string for "unit" (or "" for dimensionless counts).
-
-If the supplied pages do not support the requested value, return {"value": null, "unit": null}.
-
-Question:
-"""
+PROMPT = (
+    "Answer the question using the supplied report pages.\n\n"
+    "Extract exactly the KPI for the reporting year, entity, and scope specified in the question. "
+    "Check the table headers, captions, and footnotes when they define the unit, scale, or reporting scope.\n\n"
+    "Return the value in the unit requested by the question. "
+    "Convert from the report's unit or scale when necessary. "
+    'Express percentages as percentage values: for example, report 42% as value 42 and unit "%".\n\n'
+    'Return only a JSON object with two keys: "value" and "unit".\n'
+    'Use a JSON number for "value", with a decimal point and no thousands separators. '
+    'Use a string for "unit" (or "" for dimensionless counts).\n\n'
+    'If the supplied pages do not support the requested value, return {"value": null, "unit": null}.\n\n'
+    "Question:\n"
+)
 
 
 def read_retrieval(path):
@@ -101,15 +107,22 @@ def load_gemma(args):
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
     device, dtype = resolve_device_and_dtype(args.device)
-    processor = AutoProcessor.from_pretrained(args.model_ref, local_files_only=args.is_local_model)
+    revision = getattr(args, "revision", "main")
+    processor = AutoProcessor.from_pretrained(
+        args.model_ref, revision=revision, local_files_only=args.is_local_model,
+    )
     print(f"Caricamento dei pesi di {args.model_ref} su {device} ({dtype}).", flush=True)
     if device == "cuda":
         model = AutoModelForImageTextToText.from_pretrained(
-            args.model_ref, dtype=dtype, device_map={"": "cuda:0"}, local_files_only=args.is_local_model,
+            args.model_ref,
+            revision=revision,
+            dtype=dtype,
+            device_map={"": "cuda:0"},
+            local_files_only=args.is_local_model,
         ).eval()
     else:
         model = AutoModelForImageTextToText.from_pretrained(
-            args.model_ref, dtype=dtype, local_files_only=args.is_local_model,
+            args.model_ref, revision=revision, dtype=dtype, local_files_only=args.is_local_model,
         ).to(device).eval()
     return model, processor, dtype
 
@@ -163,7 +176,8 @@ def generate(args, rows):
             output.write(encode_record(answer))
             output.flush()
             if number <= 3 or number % 20 == 0 or number == len(pending):
-                print(f"{number}/{len(pending)} {row['id']} {answer['status']} {time.monotonic()-started:.1f}s", flush=True)
+                elapsed = time.monotonic() - started
+                print(f"{number}/{len(pending)} {row['id']} {answer['status']} {elapsed:.1f}s", flush=True)
 
 
 def merge(args, retrieval_rows, ranked_rows, question_order, expected_units):
@@ -201,9 +215,14 @@ def merge(args, retrieval_rows, ranked_rows, question_order, expected_units):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Genera value e unit per Track 2 con Gemma 4 12B.")
     parser.add_argument("--retrieval", type=Path, default=ROOT / "track2_top5.jsonl")
-    parser.add_argument("--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).")
+    parser.add_argument(
+        "--questions", required=True, type=Path, help="CSV Codabench (dev_track2.csv o test_track2.csv).",
+    )
     parser.add_argument("--pdf-dir", type=Path, default=ROOT / "reports")
     parser.add_argument("--model", "--model-dir", dest="model", help="Cartella modello locale o repo ID Hugging Face.")
+    parser.add_argument(
+        "--revision", default="main", help="Revisione o commit Hugging Face da usare per il modello.",
+    )
     parser.add_argument("--output-dir", type=Path, default=ROOT / "track2_kpi_predictions")
     parser.add_argument("--submission-csv", "--out", dest="submission_csv", type=Path)
     parser.add_argument("--submission-zip", type=Path)
@@ -221,7 +240,9 @@ def main(argv=None):
         or (args.limit is not None and args.limit < 1)
     ):
         parser.error("Parametri della generazione non validi.")
-    if args.limit is not None and (args.merge or args.output_dir.resolve() == (ROOT / "track2_kpi_predictions").resolve()):
+    if args.limit is not None and (
+        args.merge or args.output_dir.resolve() == (ROOT / "track2_kpi_predictions").resolve()
+    ):
         parser.error("Usa --limit con una cartella di prova separata.")
     try:
         args.model_ref, args.is_local_model = resolve_model(args.model, MODEL_DIR, MODEL)
