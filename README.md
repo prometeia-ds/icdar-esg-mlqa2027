@@ -35,7 +35,7 @@ python starting_kit/verify_reports.py --reports starting_kit/reports.csv --dir r
 
 ## License
 
-Code is released under the [MIT License](LICENSE). Competition questions and annotations are released under CC BY 4.0; corporate sustainability reports remain the property of their respective publishers.
+Code is released under the [MIT License](LICENSE). Competition questions and annotations are released under CC BY-NC 4.0; corporate sustainability reports remain the property of their respective publishers.
 
 ## Organisation and funding
 
